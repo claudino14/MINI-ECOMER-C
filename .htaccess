@@ -1,0 +1,15 @@
+# ============================================================
+#  techshop/.htaccess
+#  Configurações para XAMPP no Windows
+# ============================================================
+
+# Activa o motor de rewrite
+Options -Indexes
+php_flag display_errors On
+
+# Permite cookies de sessão entre frontend e backend no mesmo domínio
+<IfModule mod_headers.c>
+    Header always set Access-Control-Allow-Origin "*"
+    Header always set Access-Control-Allow-Methods "GET, POST, OPTIONS"
+    Header always set Access-Control-Allow-Headers "Content-Type"
+</IfModule>

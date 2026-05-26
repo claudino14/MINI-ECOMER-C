@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TechShop — Admin</title>
+  <link rel="stylesheet" href="../css/main.css">
+  <script src="../js/app.js"></script>
+
+</head>
+<body>
+  <nav class="navbar"><div class="navbar__inner">
+    <a href="/techshop/index.html" class="navbar__brand">⚡ TechShop</a>
+    <button class="navbar__toggle" id="menu-toggle">☰</button>
+    <ul class="navbar__links" id="nav-links">
+      <li><a href="/techshop/index.html" data-i18n="nav_home">Início</a></li>
+      <li><a href="products.html" data-i18n="nav_products">Produtos</a></li>
+      <li><a href="admin.html" class="active admin-link">⚙️ Admin</a></li>
+      <li id="nav-login"    style="display:none"><a href="login.html">Entrar</a></li>
+      <li id="nav-register" style="display:none"><a href="register.html">Registar</a></li>
+      <li id="nav-orders"   style="display:none"><a href="orders.html">Encomendas</a></li>
+      <li id="nav-admin"    style="display:none"></li>
+      <li id="nav-logout"><a href="#" onclick="doLogout()" data-i18n="nav_logout">Sair</a></li>
+    </ul>
+    <div class="navbar__controls">
+      <select id="lang-select" class="lang-select"><option value="pt">🇵🇹 PT</option><option value="fr">🇫🇷 FR</option></select>
+      <button id="theme-toggle" class="theme-toggle">🌙</button>
+    </div>
+  </div></nav>
+
+  <main class="page-content container">
+    <h1 style="margin-bottom:1.5rem" data-i18n="admin_title">Painel de administração</h1>
+
+    <!-- Estatísticas -->
+    <div class="stats-grid" id="stats">
+      <div class="stat-card"><div class="stat-card__val" id="s-orders">—</div><div class="stat-card__lbl">Encomendas</div></div>
+      <div class="stat-card"><div class="stat-card__val" id="s-revenue">—</div><div class="stat-card__lbl">Receita</div></div>
+      <div class="stat-card"><div class="stat-card__val" id="s-pending">—</div><div class="stat-card__lbl">Pendentes</div></div>
+      <div class="stat-card"><div class="stat-card__val" id="s-users">—</div><div class="stat-card__lbl">Clientes</div></div>
+      <div class="stat-card"><div class="stat-card__val" id="s-prods">—</div><div class="stat-card__lbl">Produtos</div></div>
+    </div>
+
+    <!-- Conversor de moeda (API externa) -->
+    <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:1rem;margin-bottom:1.5rem;display:flex;align-items:center;gap:.75rem;flex-wrap:wrap">
+      <span style="font-weight:600">🌍 Conversor:</span>
+      <input type="number" id="c-amount" placeholder="Valor EUR" step="0.01" style="width:120px;padding:.4rem .7rem;border:1.5px solid var(--border);border-radius:var(--radius);background:var(--surface2);color:var(--text)">
+      <select id="c-to" style="padding:.4rem .7rem;border:1.5px solid var(--border);border-radius:var(--radius);background:var(--surface2);color:var(--text)">
+        <option value="AOA">🇦🇴 Kwanza (AOA)</option>
+        <option value="USD">🇺🇸 Dólar (USD)</option>
+        <option value="GBP">🇬🇧 Libra (GBP)</option>
+        <option value="BRL">🇧🇷 Real (BRL)</option>
+      </select>
+      <button class="btn btn--primary btn--sm" id="c-btn">Converter</button>
+      <span id="c-result" style="font-weight:700;color:var(--primary)"></span>
+    </div>
+
+    <!-- Tabs -->
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('products')">📦 Produtos</button>
+      <button class="tab-btn"        onclick="switchTab('orders')">📋 Encomendas</button>
+    </div>
+
+    <!-- Tab Produtos -->
+    <div id="tab-products" class="tab-pane active">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;flex-wrap:wrap;gap:.5rem">
+        <h2>Produtos</h2>
+        <button class="btn btn--primary" onclick="openModal()">+ Adicionar</button>
+      </div>
+      <div id="msg-prod" class="msg"></div>
+      <div class="table-wrap">
+        <table><thead><tr><th>ID</th><th>Nome</th><th>Preço</th><th>Stock</th><th>Categoria</th><th>Acções</th></tr></thead>
+        <tbody id="prod-tbody"></tbody></table>
+      </div>
+    </div>
+
+    <!-- Tab Encomendas -->
+    <div id="tab-orders" class="tab-pane">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;flex-wrap:wrap;gap:.5rem">
+        <h2>Encomendas</h2>
+        <div style="display:flex;gap:.5rem">
+          <button class="btn btn--outline" onclick="exportCSV()">📥 CSV</button>
+          <button class="btn btn--outline" onclick="exportPDF()">📄 PDF</button>
+        </div>
+      </div>
+      <div id="msg-ord" class="msg"></div>
+      <div class="table-wrap">
+        <table><thead><tr><th>#</th><th>Cliente</th><th>Total</th><th>Estado</th><th>Data</th><th>Acção</th></tr></thead>
+        <tbody id="ord-tbody"></tbody></table>
+      </div>
+    </div>
+  </main>
+
+  <!-- Modal Produto -->
+  <div class="modal-bg" id="modal">
+    <div class="modal">
+      <h2 id="modal-title" style="margin-bottom:1.25rem">Produto</h2>
+      <div id="msg-modal" class="msg"></div>
+      <input type="hidden" id="m-id">
+      <div class="form-group"><label>Nome</label><input type="text" id="m-name" placeholder="Nome do produto"></div>
+      <div class="form-group"><label>Categoria</label><select id="m-cat"></select></div>
+      <div class="form-group"><label>Preço (€)</label><input type="number" id="m-price" step="0.01" placeholder="ex: 299.99"></div>
+      <div class="form-group"><label>Stock</label><input type="number" id="m-stock" value="0" min="0"></div>
+      <div class="form-group"><label>Imagem (URL)</label><input type="text" id="m-img" placeholder="https://..."></div>
+      <div class="form-group"><label>Descrição</label><textarea id="m-desc" rows="3"></textarea></div>
+      <div style="display:flex;gap:.5rem;justify-content:flex-end;margin-top:1rem">
+        <button class="btn btn--outline" onclick="closeModal()">Cancelar</button>
+        <button class="btn btn--primary" id="m-save">Guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+
+  <script>
+    let cats=[];
+    const STP={pending:'Pendente',paid:'Pago',shipped:'Enviado',delivered:'Entregue',cancelled:'Cancelado'};
+    const STC={pending:'badge--pending',paid:'badge--paid',shipped:'badge--shipped',delivered:'badge--delivered',cancelled:'badge--cancelled'};
+
+    // Verifica admin
+    document.addEventListener('DOMContentLoaded', function() {
+    initNavbar().then(function(u) {
+      if (!u || u.role!=='admin') { window.location.href='/techshop/index.html'; return; }
+      loadAll();
+    });
+
+    function switchTab(n) {
+      document.querySelectorAll('.tab-btn').forEach((b,i)=>b.classList.toggle('active',['products','orders'][i]===n));
+      document.querySelectorAll('.tab-pane').forEach(p=>p.classList.remove('active'));
+      document.getElementById('tab-'+n).classList.add('active');
+    }
+
+    async function loadAll() { loadStats(); loadCats(); loadProds(); loadOrds(); }
+
+    async function loadStats() {
+      const res=await apiGet('orders','stats');
+      if (!res.success) return;
+      const s=res.data;
+      document.getElementById('s-orders').textContent  = s.total_orders;
+      document.getElementById('s-revenue').textContent = fmt(s.total_revenue);
+      document.getElementById('s-pending').textContent = s.pending_orders;
+      document.getElementById('s-users').textContent   = s.total_users;
+      document.getElementById('s-prods').textContent   = s.total_products;
+    }
+
+    async function loadCats() {
+      const res=await apiGet('products','categories');
+      if (!res.success) return;
+      cats=res.data;
+      document.getElementById('m-cat').innerHTML=cats.map(c=>`<option value="${c.id}">${c.name}</option>`).join('');
+    }
+
+    async function loadProds() {
+      const res=await apiGet('products','list');
+      const tb=document.getElementById('prod-tbody');
+      if (!res.success) { tb.innerHTML='<tr><td colspan="6" style="text-align:center;color:var(--muted)">Erro ao carregar.</td></tr>'; return; }
+      if (!res.data.length) { tb.innerHTML='<tr><td colspan="6" style="text-align:center;color:var(--muted)">Sem produtos.</td></tr>'; return; }
+      tb.innerHTML=res.data.map(p=>`<tr>
+        <td>${p.id}</td><td>${p.name}</td><td>${fmt(p.price)}</td>
+        <td>${p.stock}</td><td>${p.category_name}</td>
+        <td style="display:flex;gap:.4rem">
+          <button class="btn btn--outline btn--sm" onclick='editProd(${JSON.stringify(p)})'>✏️</button>
+          <button class="btn btn--danger btn--sm"  onclick="delProd(${p.id},'${p.name.replace(/'/g,"\\'")}')">🗑</button>
+        </td></tr>`).join('');
+    }
+
+    async function loadOrds() {
+      const res=await apiGet('orders','admin');
+      const tb=document.getElementById('ord-tbody');
+      if (!res.success) { tb.innerHTML='<tr><td colspan="6">Erro.</td></tr>'; return; }
+      const opts=['pending','paid','shipped','delivered','cancelled'];
+      tb.innerHTML=res.data.map(o=>`<tr>
+        <td>#${o.id}</td>
+        <td>${o.user_name}<br><small style="color:var(--muted)">${o.user_email}</small></td>
+        <td>${fmt(o.total)}</td>
+        <td><span class="badge ${STC[o.status]||''}">${STP[o.status]||o.status}</span></td>
+        <td>${new Date(o.created_at).toLocaleDateString('pt-PT')}</td>
+        <td style="display:flex;gap:.3rem;align-items:center;flex-wrap:wrap">
+          <select onchange="updStatus(${o.id},this.value)" style="padding:.3rem;border-radius:6px;border:1.5px solid var(--border);background:var(--surface2);color:var(--text)">
+            ${opts.map(s=>`<option value="${s}"${s===o.status?' selected':''}>${STP[s]}</option>`).join('')}
+          </select>
+          <button class="btn btn--outline btn--sm" onclick="exportOrderPDF(${o.id})" title="PDF">📄</button>
+        </td></tr>`).join('');
+    }
+
+    // --- Modal produto ---
+    function openModal(p=null) {
+      document.getElementById('modal-title').textContent = p?'Editar produto':'Adicionar produto';
+      document.getElementById('m-id').value    = p?.id||'';
+      document.getElementById('m-name').value  = p?.name||'';
+      document.getElementById('m-price').value = p?.price||'';
+      document.getElementById('m-stock').value = p?.stock??0;
+      document.getElementById('m-img').value   = p?.image_url||'';
+      document.getElementById('m-desc').value  = p?.description||'';
+      if (p?.category_id) document.getElementById('m-cat').value=p.category_id;
+      document.getElementById('msg-modal').style.display='none';
+      document.getElementById('modal').classList.add('open');
+    }
+    function editProd(p) { openModal(p); }
+    function closeModal() { document.getElementById('modal').classList.remove('open'); }
+
+    document.getElementById('m-save').addEventListener('click', async ()=>{
+      const id=document.getElementById('m-id').value;
+      const data={
+        name:       document.getElementById('m-name').value.trim(),
+        category_id:parseInt(document.getElementById('m-cat').value),
+        price:      parseFloat(document.getElementById('m-price').value),
+        stock:      parseInt(document.getElementById('m-stock').value),
+        image_url:  document.getElementById('m-img').value.trim(),
+        description:document.getElementById('m-desc').value.trim(),
+      };
+      if (!data.name) { showMsg('Nome obrigatório.',true,'msg-modal'); return; }
+      if (!data.price||data.price<=0) { showMsg('Preço inválido.',true,'msg-modal'); return; }
+      const btn=document.getElementById('m-save'); btn.disabled=true; btn.textContent='...';
+      const extra=id?'&id='+id:'';
+      const res=await apiPost('products',id?'update':'create',data,extra);
+      btn.disabled=false; btn.textContent='Guardar';
+      if (res.success) { closeModal(); loadProds(); loadStats(); showToast('✅ Produto guardado!'); }
+      else showMsg(res.error,true,'msg-modal');
+    });
+
+    async function delProd(id,name) {
+      if (!confirm('Eliminar "'+name+'"?')) return;
+      const res=await apiPost('products','delete',{},`&id=${id}`);
+      if (res.success) { loadProds(); loadStats(); showToast('Produto removido.'); }
+    }
+
+    async function updStatus(id,status) {
+      await apiPost('orders','status',{status},`&id=${id}`);
+      loadOrds();
+    }
+
+    // --- Exportação ---
+    async function exportCSV() {
+      window.location.href='/techshop/backend/endpoints/api.php?mod=export&action=csv';
+    }
+    function exportPDF() {
+      window.open('/techshop/backend/endpoints/api.php?mod=export&action=pdf','_blank');
+    }
+    function exportOrderPDF(id) {
+      window.open('/techshop/backend/endpoints/api.php?mod=export&action=pdf&id='+id,'_blank');
+    }
+
+    // --- Conversor de moeda ---
+    document.getElementById('c-btn').addEventListener('click', async ()=>{
+      const amount=parseFloat(document.getElementById('c-amount').value);
+      const to=document.getElementById('c-to').value;
+      const result=document.getElementById('c-result');
+      if (!amount||amount<=0) { result.textContent='Introduz um valor.'; return; }
+      result.textContent='⏳...';
+      const res=await apiGet('currency','convert',`&amount=${amount}&to=${to}`);
+      if (res.success) {
+        const sym={AOA:'Kz',USD:'$',GBP:'£',BRL:'R$'};
+        result.textContent=`= ${sym[to]||to} ${res.data.converted.toLocaleString('pt-PT')} (taxa ao vivo)`;
+      } else {
+        const fb={AOA:980,USD:1.08,GBP:0.86,BRL:5.40};
+        result.textContent=`≈ ${(amount*(fb[to]||1)).toFixed(2)} ${to} (estimativa)`;
+      }
+    });
+    }); // fim DOMContentLoaded
+  </script>
+</body>
+</html>

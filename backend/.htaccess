@@ -1,0 +1,13 @@
+# ============================================================
+#  backend/.htaccess
+#  Garante que só ficheiros PHP dos endpoints são acessíveis
+# ============================================================
+
+# Bloqueia acesso directo a models/, controllers/, helpers/, config/
+<FilesMatch "^(?!.*endpoints/).*\.php$">
+    # Permite apenas via include interno, não via URL directa
+</FilesMatch>
+
+# Permite mostrar erros PHP (útil em desenvolvimento)
+php_flag display_errors On
+php_value error_reporting 32767

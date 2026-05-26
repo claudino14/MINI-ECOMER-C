@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TechShop — Carrinho</title>
+  <link rel="stylesheet" href="../css/main.css">
+  <script src="../js/app.js"></script>
+</head>
+<body>
+  <nav class="navbar"><div class="navbar__inner">
+    <a href="/techshop/index.html" class="navbar__brand">⚡ TechShop</a>
+    <button class="navbar__toggle" id="menu-toggle">☰</button>
+    <ul class="navbar__links" id="nav-links">
+      <li><a href="/techshop/index.html" data-i18n="nav_home">Início</a></li>
+      <li><a href="products.html"        data-i18n="nav_products">Produtos</a></li>
+      <li><a href="cart.html" class="active">🛒 Carrinho</a></li>
+      <li id="nav-orders" style="display:none"><a href="orders.html" data-i18n="nav_orders">Encomendas</a></li>
+      <li id="nav-admin"  style="display:none"><a href="admin.html" class="admin-link">⚙️ Admin</a></li>
+      <li id="nav-login"   ><a href="login.html"    data-i18n="nav_login">Entrar</a></li>
+      <li id="nav-register"><a href="register.html" data-i18n="nav_register">Registar</a></li>
+      <li id="nav-logout" style="display:none"><a href="#" onclick="doLogout()" data-i18n="nav_logout">Sair</a></li>
+    </ul>
+    <div class="navbar__controls">
+      <select id="lang-select" class="lang-select"><option value="pt">🇵🇹 PT</option><option value="fr">🇫🇷 FR</option></select>
+      <button id="theme-toggle" class="theme-toggle">🌙</button>
+    </div>
+  </div></nav>
+
+  <main class="page-content container" style="max-width:760px">
+    <h1 style="margin-bottom:1.5rem" data-i18n="cart_title">O meu carrinho</h1>
+    <div id="message" class="msg"></div>
+    <div id="cart-content"></div>
+  </main>
+  <div id="toast"></div>
+
+  <script>
+    var me = null;
+
+    // Espera o DOM estar pronto
+    document.addEventListener('DOMContentLoaded', function() {
+      initNavbar().then(function(u) {
+        me = u;
+        render();
+      });
+    });
+
+    function render() {
+      var items = cartGet();
+      var el    = document.getElementById('cart-content');
+      if (!el) return;
+
+      if (!items.length) {
+        el.innerHTML = '<div style="text-align:center;padding:3rem;color:var(--muted)">'
+          + '<div style="font-size:3rem">🛒</div>'
+          + '<p style="margin:.75rem 0 1.5rem" data-i18n="cart_empty">' + t('cart_empty') + '</p>'
+          + '<a href="products.html" class="btn btn--primary">Ver produtos</a></div>';
+        return;
+      }
+
+      var html = items.map(function(i) {
+        return '<div class="cart-item">'
+          + '<img class="cart-item__img" src="' + (i.image_url || 'https://picsum.photos/seed/prod' + i.product_id + '/70/70') + '" alt="' + i.name + '" onerror="this.src=\'https://picsum.photos/70/70\'">'
+          + '<div class="cart-item__info">'
+          + '<div class="cart-item__name">' + i.name + '</div>'
+          + '<div class="cart-item__price">' + fmt(i.price) + '</div>'
+          + '</div>'
+          + '<div class="qty-wrap">'
+          + '<button class="qty-btn" onclick="chQty(' + i.product_id + ',-1)">−</button>'
+          + '<span style="min-width:28px;text-align:center;font-weight:600">' + i.quantity + '</span>'
+          + '<button class="qty-btn" onclick="chQty(' + i.product_id + ',1)">+</button>'
+          + '</div>'
+          + '<div style="min-width:80px;text-align:right;font-weight:700">' + fmt(i.price * i.quantity) + '</div>'
+          + '<button class="btn btn--danger btn--sm" onclick="rmItem(' + i.product_id + ')">✕</button>'
+          + '</div>';
+      }).join('');
+
+      html += '<div class="cart-summary">'
+        + '<div class="summary-row"><span>Subtotal</span><span>' + fmt(cartTotal()) + '</span></div>'
+        + '<div class="summary-row summary-total"><span>' + t('checkout') + ' Total</span><span>' + fmt(cartTotal()) + '</span></div>'
+        + '<button id="checkout-btn" class="btn btn--primary btn--full" style="margin-top:1rem">✅ ' + t('checkout') + '</button>'
+        + '<a href="products.html" class="btn btn--outline btn--full" style="margin-top:.5rem">← Continuar a comprar</a>'
+        + '</div>';
+
+      el.innerHTML = html;
+
+      document.getElementById('checkout-btn').addEventListener('click', checkout);
+    }
+
+    function chQty(pid, d) {
+      var items = cartGet();
+      for (var i = 0; i < items.length; i++) {
+        if (items[i].product_id === pid) {
+          cartSetQty(pid, items[i].quantity + d);
+          break;
+        }
+      }
+      render();
+    }
+
+    function rmItem(pid) { cartRemove(pid); render(); }
+
+    async function checkout() {
+      if (!me) {
+        showMsg('Tens de fazer login primeiro.', true);
+        setTimeout(function() { window.location.href = 'login.html'; }, 1500);
+        return;
+      }
+      var btn = document.getElementById('checkout-btn');
+      btn.disabled = true; btn.textContent = 'A processar...';
+
+      var cart = cartGet().map(function(i) {
+        return { product_id: i.product_id, quantity: i.quantity };
+      });
+
+      var res = await apiPost('orders', 'checkout', { cart: cart });
+      if (res.success) {
+        cartClear();
+        showMsg('✅ Encomenda realizada com sucesso!');
+        setTimeout(function() { window.location.href = 'orders.html'; }, 1500);
+      } else {
+        showMsg(res.error, true);
+        btn.disabled = false;
+        btn.textContent = '✅ ' + t('checkout');
+      }
+    }
+  </script>
+</body>
+</html>

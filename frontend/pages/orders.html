@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TechShop — Encomendas</title>
+  <link rel="stylesheet" href="../css/main.css">
+  <script src="../js/app.js"></script>
+
+</head>
+<body>
+  <nav class="navbar"><div class="navbar__inner">
+    <a href="/techshop/index.html" class="navbar__brand">⚡ TechShop</a>
+    <button class="navbar__toggle" id="menu-toggle">☰</button>
+    <ul class="navbar__links" id="nav-links">
+      <li><a href="/techshop/index.html" data-i18n="nav_home">Início</a></li>
+      <li><a href="products.html" data-i18n="nav_products">Produtos</a></li>
+      <li><a href="cart.html">🛒 Carrinho</a></li>
+      <li><a href="orders.html" class="active" data-i18n="nav_orders">Encomendas</a></li>
+      <li id="nav-admin" style="display:none"><a href="admin.html" class="admin-link">⚙️ Admin</a></li>
+      <li id="nav-login"    style="display:none"><a href="login.html"    data-i18n="nav_login">Entrar</a></li>
+      <li id="nav-register" style="display:none"><a href="register.html" data-i18n="nav_register">Registar</a></li>
+      <li id="nav-logout"><a href="#" onclick="doLogout()" data-i18n="nav_logout">Sair</a></li>
+    </ul>
+    <div class="navbar__controls">
+      <select id="lang-select" class="lang-select"><option value="pt">🇵🇹 PT</option><option value="fr">🇫🇷 FR</option></select>
+      <button id="theme-toggle" class="theme-toggle">🌙</button>
+    </div>
+  </div></nav>
+
+  <main class="page-content container">
+    <h1 style="margin-bottom:1.5rem" data-i18n="orders_title">As minhas encomendas</h1>
+    <div id="message" class="msg"></div>
+    <div id="list"><p style="color:var(--muted)">A carregar...</p></div>
+  </main>
+
+  <script>
+    const ST = {
+      pt:{pending:'Pendente',paid:'Pago',shipped:'Enviado',delivered:'Entregue',cancelled:'Cancelado'},
+      fr:{pending:'En attente',paid:'Payé',shipped:'Expédié',delivered:'Livré',cancelled:'Annulé'}
+    };
+    const SC = {pending:'badge--pending',paid:'badge--paid',shipped:'badge--shipped',delivered:'badge--delivered',cancelled:'badge--cancelled'};
+
+    document.addEventListener('DOMContentLoaded', function() {
+    initNavbar().then(function(u) {
+      if (!u) { window.location.href='login.html'; return; }
+      load();
+    });
+
+    async function load() {
+      const res=await apiGet('orders','my');
+      const el=document.getElementById('list');
+      if (!res.success) { el.innerHTML='<p style="color:var(--danger)">Erro ao carregar.</p>'; return; }
+      if (!res.data.length) {
+        el.innerHTML='<div style="text-align:center;padding:3rem;color:var(--muted)"><div style="font-size:3rem">📦</div><p>Sem encomendas ainda.</p><a href="products.html" class="btn btn--primary" style="margin-top:1rem">Ver produtos</a></div>';
+        return;
+      }
+      const lang=getLang();
+      el.innerHTML=res.data.map(o=>`
+        <div class="order-card">
+          <div class="order-card__header">
+            <span style="font-weight:700">Encomenda #${o.id}</span>
+            <span class="badge ${SC[o.status]||''}">${ST[lang]?.[o.status]||o.status}</span>
+          </div>
+          <div class="order-card__meta">
+            <span>📅 ${new Date(o.created_at).toLocaleDateString('pt-PT')}</span>
+            <span>📦 ${o.item_count} item(s)</span>
+            <span>💶 <strong>${fmt(o.total)}</strong></span>
+          </div>
+          <button class="btn btn--outline btn--sm" style="margin-top:.75rem" onclick="toggleDetail(this,${o.id})">Ver detalhes ▾</button>
+          <div class="order-items" id="d${o.id}"><p style="color:var(--muted);font-size:.85rem">A carregar...</p></div>
+        </div>`).join('');
+    }
+
+    async function toggleDetail(btn,id) {
+      const box=document.getElementById('d'+id);
+      const open=box.classList.toggle('open');
+      btn.textContent=open?'Fechar ▴':'Ver detalhes ▾';
+      if (open && box.innerHTML.includes('A carregar')) {
+        const res=await apiGet('orders','detail','&id='+id);
+        if (!res.success) { box.innerHTML='<p>Erro.</p>'; return; }
+        box.innerHTML=res.data.items.map(i=>`
+          <div class="order-item-row">
+            <img src="${i.image_url||''}" alt="${i.product_name}" onerror="this.src='https://via.placeholder.com/40'">
+            <span style="flex:1">${i.product_name}</span>
+            <span>× ${i.quantity}</span>
+            <span style="font-weight:700">${fmt(i.unit_price*i.quantity)}</span>
+          </div>`).join('');
+      }
+    }
+  </script>
+</body>
+</html>
